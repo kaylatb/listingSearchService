@@ -161,3 +161,6 @@ MIT
 - Handle invalid input
 
 - Test Suite
+
+## Open Questions
+### If both streams have a property, is there one we trust more?  If not, should we use the one that was posted the most recently?  If I don't hear back from the recruiter, I am going to assume that the one that was posted the most recently is the source of truth.  Potentially keep both descriptions. I am also assuming we want to de-dupe the data.
