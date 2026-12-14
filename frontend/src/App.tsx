@@ -25,20 +25,20 @@ interface Listing {
   listedDate: string; // ISO date
   status: string; // active, pending, or sold (could be enum)
   description: string;
+  revelencyScore?: number;
 }
 
 
 function App(): React.ReactElement {
-  const [message, setMessage] = useState<string>('Loading...');
-  const [status, setStatus] = useState<string>('Loading...');
-  const [error, setError] = useState<string | null>(null);
   const [allListings, setAllListings] = useState<Array<Listing>>([]);
   const [filteredListings, setFilteredListings] = useState<Array<Listing>>([]);
   const [isLoading, setIsLoading] = useState<boolean | null>(null);
   const [minPrice, setMinPrice] = useState<number>();
   const [maxPrice, setMaxPrice] = useState<number>();
   const [minBedrooms, setMinBedrooms] = useState<number>();
-  const [targetCity, setTargetCity] = useState<string>();
+  const [targetCity, setTargetCity] = useState<string>('');
+  const [keyword, setKeyword] = useState<string>('');
+  const [targetBudget, setTargetBudget] = useState<number>();
 
   const getAllListings = async () => {
     setIsLoading(true);
@@ -72,9 +72,96 @@ function App(): React.ReactElement {
       results = results.filter((listing) => listing.city === targetCity);
     }
 
-    setFilteredListings(results);
+    if (keyword) {
+      results = results.filter((listing) =>
+        listing.description.toLowerCase().includes(keyword.toLowerCase()),
+      );
+    }
+    results.map((listing) => {
+      return (listing.revelencyScore = calculateRelevancyScore(
+        listing,
+        targetBudget,
+        keyword,
+        minBedrooms,
+      ));
+    });
+
+    setFilteredListings(
+      results.sort((a, b) => {
+        return (b?.revelencyScore || 0) - (a?.revelencyScore || 0);
+      }),
+    );
   };
 
+  const calculateRelevancyScore = (
+    listing: Listing,
+    budget?: number,
+    searchKeyword?: string,
+    minBeds?: number,
+  ): number => {
+    // All components normalized to 0-1 scale (1 is best)
+    let statusScore = 0;
+    let budgetScore = 0;
+    let recencyScore = 0;
+    let keywordScore = 0;
+    let bedroomScore = 0;
+
+    // Status scoring (15%): active is best
+    const statusMap: { [key: string]: number } = {
+      active: 1,
+      pending: 0.5,
+      sold: 0,
+    };
+    statusScore = statusMap[listing.status.toLowerCase()] ?? 0;
+
+    // Budget proximity scoring (35%): inverse distance from target budget
+    if (budget) {
+      const priceDiff = Math.abs(listing.price - budget);
+      budgetScore = 1 / (1 + priceDiff / 1000); //1K difference is .5, 5K is .167
+    }
+
+    // Recency scoring (35%): inverse distance in time (newer is better)
+    const daysSinceListed = Math.floor(
+      (Date.now() - new Date(listing.listedDate).getTime()) /
+        (1000 * 60 * 60 * 24),
+    );
+    recencyScore = 1 / (1 + daysSinceListed / 5); // 5 day old is .5
+
+    // Keyword match scoring (10%): how well description matches keyword
+    if (searchKeyword && searchKeyword.length > 0) {
+      const lowerDesc = listing.description.toLowerCase();
+      const lowerKeyword = searchKeyword.toLowerCase();
+      const occurrences = (lowerDesc.match(new RegExp(lowerKeyword, 'g')) || [])
+        .length;
+      keywordScore = Math.min(1, occurrences * 0.3);
+    } else {
+      keywordScore = 1;
+    }
+
+    // Bedroom match scoring (5%): exact match to minimum is best, more is slightly less relevant
+    if (minBeds) {
+      if (listing.bedrooms === minBeds) {
+        bedroomScore = 1;
+      } else if (listing.bedrooms > minBeds) {
+        bedroomScore = Math.max(0.7, 1 - (listing.bedrooms - minBeds) * 0.1);
+      } else {
+        bedroomScore = 0;
+      }
+    } else {
+      bedroomScore = 1;
+    }
+
+    // Combine with weights (sum to 100%)
+    // Budget and recency are weighted highest as called out in the prompt
+    const finalScore =
+      budgetScore * 0.35 +
+      recencyScore * 0.35 +
+      statusScore * 0.15 +
+      keywordScore * 0.1 +
+      bedroomScore * 0.05;
+
+    return Math.round(finalScore * 100);
+  };
 
   return (
     <div className="App">
@@ -89,6 +176,17 @@ function App(): React.ReactElement {
         >
           <h3>Load Listings</h3>
         </button>
+
+        <div style={{ marginTop: 20 }}>
+          Target Budget
+          <br />
+          <input
+            type="number"
+            value={targetBudget}
+            onChange={(e) => setTargetBudget(parseInt(e.target.value))}
+            placeholder="Enter a number"
+          />
+        </div>
 
         <div style={{ marginTop: 20 }}>
           Minimum Price
@@ -109,7 +207,14 @@ function App(): React.ReactElement {
             value={maxPrice}
             onChange={(e) => setMaxPrice(parseInt(e.target.value))}
             placeholder="Enter a number"
+            disabled={!!targetBudget}
           />
+          {!!targetBudget && (
+            <p>
+              Minimum and maximum prices can not be chosen when target budget is
+              set
+            </p>
+          )}
         </div>
 
         <div style={{ marginTop: 10 }}>
@@ -130,7 +235,17 @@ function App(): React.ReactElement {
             type="text"
             value={targetCity}
             onChange={(e) => setTargetCity(e.target.value)}
-            placeholder="Enter a number"
+            placeholder="Enter a city"
+          />
+        </div>
+
+        <div style={{ marginTop: 10 }}>
+          Search
+          <br />
+          <input
+            type="text"
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
           />
         </div>
 
@@ -169,6 +284,8 @@ function App(): React.ReactElement {
                 }}
               >
                 <b>{index}</b>
+                <br />
+                <b>Relevance Score: {listing.revelencyScore}%</b>
                 <br /> <br />
                 <b>Address: </b>
                 {listing.address} {listing.city}, {listing.state}, {listing.zip}
