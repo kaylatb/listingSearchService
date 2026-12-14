@@ -39,6 +39,8 @@ function App(): React.ReactElement {
   const [targetCity, setTargetCity] = useState<string>('');
   const [keyword, setKeyword] = useState<string>('');
   const [targetBudget, setTargetBudget] = useState<number>();
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const itemsPerPage = 5;
 
   const getAllListings = async () => {
     setIsLoading(true);
@@ -47,6 +49,7 @@ function App(): React.ReactElement {
       const listingsJson = await listingsResp.json();
       setAllListings(listingsJson.listings);
       setFilteredListings(listingsJson.listings);
+      setCurrentPage(1);
       console.log(listingsJson.listings);
     } else {
       console.log(`Status code was ${listingsResp.status}`);
@@ -91,6 +94,7 @@ function App(): React.ReactElement {
         return (b?.revelencyScore || 0) - (a?.revelencyScore || 0);
       }),
     );
+    setCurrentPage(1);
   };
 
   const calculateRelevancyScore = (
@@ -99,11 +103,20 @@ function App(): React.ReactElement {
     searchKeyword?: string,
     minBeds?: number,
   ): number => {
+    // If keyword search matches description, it's a perfect match
+    if (searchKeyword && searchKeyword.length > 0) {
+      const lowerDesc = listing.description.toLowerCase();
+      const lowerKeyword = searchKeyword.toLowerCase();
+      if (lowerDesc.includes(lowerKeyword)) {
+        return 100;
+      }
+    }
+
     // All components normalized to 0-1 scale (1 is best)
     let statusScore = 0;
     let budgetScore = 0;
     let recencyScore = 0;
-    let keywordScore = 0;
+    let keywordScore = 1;
     let bedroomScore = 0;
 
     // Status scoring (15%): active is best
@@ -126,17 +139,6 @@ function App(): React.ReactElement {
         (1000 * 60 * 60 * 24),
     );
     recencyScore = 1 / (1 + daysSinceListed / 5); // 5 day old is .5
-
-    // Keyword match scoring (10%): how well description matches keyword
-    if (searchKeyword && searchKeyword.length > 0) {
-      const lowerDesc = listing.description.toLowerCase();
-      const lowerKeyword = searchKeyword.toLowerCase();
-      const occurrences = (lowerDesc.match(new RegExp(lowerKeyword, 'g')) || [])
-        .length;
-      keywordScore = Math.min(1, occurrences * 0.3);
-    } else {
-      keywordScore = 1;
-    }
 
     // Bedroom match scoring (5%): exact match to minimum is best, more is slightly less relevant
     if (minBeds) {
@@ -163,6 +165,11 @@ function App(): React.ReactElement {
     return Math.round(finalScore * 100);
   };
 
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedListings = filteredListings.slice(startIndex, endIndex);
+  const totalPages = Math.ceil(filteredListings.length / itemsPerPage);
+
   return (
     <div className="App">
       <header className="App-header">
@@ -174,7 +181,7 @@ function App(): React.ReactElement {
             getAllListings();
           }}
         >
-          <h3>Load Listings</h3>
+          Load Listings
         </button>
 
         <div style={{ marginTop: 20 }}>
@@ -255,7 +262,7 @@ function App(): React.ReactElement {
             filterListings();
           }}
         >
-          <h3>Submit</h3>
+          Submit
         </button>
 
         {isLoading && (
@@ -264,8 +271,36 @@ function App(): React.ReactElement {
           </div>
         )}
 
+        {filteredListings.length > 0 && (
+          <div style={{ marginTop: 20, marginBottom: 20 }}>
+            <p style={{ fontWeight: 'bold' }}>
+              Showing {startIndex + 1} -{' '}
+              {Math.min(endIndex, filteredListings.length)} of{' '}
+              {filteredListings.length} results
+            </p>
+            <div>
+              <button
+                onClick={() => setCurrentPage(currentPage - 1)}
+                disabled={currentPage === 1}
+                style={{ marginRight: 10 }}
+              >
+                Previous
+              </button>
+              <span style={{ marginRight: 10 }}>
+                Page {currentPage} of {totalPages}
+              </span>
+              <button
+                onClick={() => setCurrentPage(currentPage + 1)}
+                disabled={currentPage === totalPages}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+
         {allListings &&
-          filteredListings.map((listing: Listing, index: number) => {
+          paginatedListings.map((listing: Listing, index: number) => {
             // make a listing component
             return (
               <div
@@ -283,7 +318,7 @@ function App(): React.ReactElement {
                   marginTop: 20,
                 }}
               >
-                <b>{index}</b>
+                <b>{startIndex + index + 1}</b>
                 <br />
                 <b>Relevance Score: {listing.revelencyScore}%</b>
                 <br /> <br />
@@ -313,6 +348,27 @@ function App(): React.ReactElement {
               </div>
             );
           })}
+
+        {filteredListings.length > 0 && totalPages > 1 && (
+          <div style={{ marginTop: 20, marginBottom: 20 }}>
+            <button
+              onClick={() => setCurrentPage(currentPage - 1)}
+              disabled={currentPage === 1}
+              style={{ marginRight: 10 }}
+            >
+              Previous
+            </button>
+            <span style={{ marginRight: 10 }}>
+              Page {currentPage} of {totalPages}
+            </span>
+            <button
+              onClick={() => setCurrentPage(currentPage + 1)}
+              disabled={currentPage === totalPages}
+            >
+              Next
+            </button>
+          </div>
+        )}
       </header>
     </div>
   );
