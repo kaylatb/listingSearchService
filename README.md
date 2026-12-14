@@ -134,3 +134,30 @@ The application uses:
 ## License
 
 MIT
+
+
+## Assumptions
+- If a listing does not have all the fields, it is invalid/incomplete and should not be shown to a user
+-
+
+## Notes
+### Data Model
+- ID: not unique per source so combine source and ID in someway to have unique identifier
+- Address isn't normalized so can be any length
+- City/State/Zip isn't normalized
+- Backend should take care of data validation and send proper codes
+
+### What to Build
+- Users can set a minimum price
+- Users can set a maximum price
+- Users can set a minimum number of bedrooms
+- Users can select a city
+- Users can search against the description
+- Users can do any combination of these things as well
+
+- target budget can be set and with price and listedDate will be ranked by relevance (lesser than and most recent to at the target budget but less recent)
+
+- Clear empty or error not incorrect data
+- Handle invalid input
+
+- Test Suite
