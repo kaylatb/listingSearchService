@@ -1,15 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import './App.css';
+import React, { useEffect, useState } from "react";
+import "./App.css";
+import { ListingCard } from "./components/ListingCard/ListingCard";
 
-interface ApiMessage {
-  message: string;
-}
-
-interface ApiStatus {
-  status: string;
-}
-
-interface Listing {
+export interface Listing {
   id: string;
   source: string;
   address: string;
@@ -28,6 +21,13 @@ interface Listing {
   revelencyScore?: number;
 }
 
+interface UserInput {
+  title: string;
+  type: string;
+  value: number | string | undefined;
+  placeholder: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+}
 
 function App(): React.ReactElement {
   const [allListings, setAllListings] = useState<Array<Listing>>([]);
@@ -36,133 +36,194 @@ function App(): React.ReactElement {
   const [minPrice, setMinPrice] = useState<number>();
   const [maxPrice, setMaxPrice] = useState<number>();
   const [minBedrooms, setMinBedrooms] = useState<number>();
-  const [targetCity, setTargetCity] = useState<string>('');
-  const [keyword, setKeyword] = useState<string>('');
+  const [targetCity, setTargetCity] = useState<string>("");
+  const [keyword, setKeyword] = useState<string>("");
   const [targetBudget, setTargetBudget] = useState<number>();
   const [currentPage, setCurrentPage] = useState<number>(1);
   const itemsPerPage = 5;
 
-  const getAllListings = async () => {
-    setIsLoading(true);
-    const listingsResp = await fetch('api/listings');
-    if (listingsResp.status === 200) {
-      const listingsJson = await listingsResp.json();
-      setAllListings(listingsJson.listings);
-      setFilteredListings(listingsJson.listings);
-      setCurrentPage(1);
-      console.log(listingsJson.listings);
-    } else {
-      console.log(`Status code was ${listingsResp.status}`);
-    }
-    setIsLoading(false);
-  };
+  useEffect(() => {
+    const getAllListings = async () => {
+      setIsLoading(true);
+      const listingsResp = await fetch("api/listings");
+      if (listingsResp.status === 200) {
+        const listingsJson = await listingsResp.json();
+        setAllListings(listingsJson.listings);
+        setFilteredListings(listingsJson.listings);
+        setCurrentPage(1);
+        console.log(listingsJson.listings);
+      } else {
+        console.log(`Status code was ${listingsResp.status}`);
+      }
+      setIsLoading(false);
+    };
+
+    getAllListings();
+  }, []);
+
+  const userInputs: Array<UserInput> = [
+    {
+      title: "Target Budget",
+      type: "number",
+      value: targetBudget,
+      placeholder: "Enter a number",
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+        setTargetBudget(parseInt(e.target.value)),
+    },
+    {
+      title: "Minimum Price",
+      type: "number",
+      value: minPrice,
+      placeholder: "Enter a number",
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+        setMinPrice(parseInt(e.target.value)),
+    },
+    {
+      title: "Maximum Price",
+      type: "number",
+      value: maxPrice,
+      placeholder: "Enter a number",
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+        setMaxPrice(parseInt(e.target.value)),
+    },
+    {
+      title: "Minimum Bedrooms",
+      type: "number",
+      value: minBedrooms,
+      placeholder: "Enter a number",
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+        setMinBedrooms(parseInt(e.target.value)),
+    },
+    {
+      title: "City",
+      type: "text",
+      value: targetCity,
+      placeholder: "Enter a city",
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+        setTargetCity(e.target.value),
+    },
+    {
+      title: "Search",
+      type: "text",
+      value: keyword,
+      placeholder: "Search description",
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+        setKeyword(e.target.value),
+    },
+  ];
 
   const filterListings = () => {
     let results = allListings;
 
-    if (minPrice) {
+    if (minPrice !== undefined) {
       results = results.filter((listing) => listing.price >= minPrice);
     }
-    if (maxPrice) {
+    if (maxPrice !== undefined) {
       results = results.filter((listing) => listing.price <= maxPrice);
     }
-    if (minBedrooms) {
+    if (minBedrooms !== undefined) {
       results = results.filter((listing) => listing.bedrooms >= minBedrooms);
     }
-    // change this search so that it isn't equals because people could type incorrectly
-    // or the data could have an abbreviation or something
+
     if (targetCity) {
-      results = results.filter((listing) => listing.city === targetCity);
+      results = results.filter(
+        (listing) => listing.city.toLowerCase() === targetCity.toLowerCase()
+      );
     }
 
     if (keyword) {
       results = results.filter((listing) =>
-        listing.description.toLowerCase().includes(keyword.toLowerCase()),
+        listing.description.toLowerCase().includes(keyword.toLowerCase())
       );
     }
-    results.map((listing) => {
-      return (listing.revelencyScore = calculateRelevancyScore(
-        listing,
-        targetBudget,
-        keyword,
-        minBedrooms,
-      ));
+
+    results = results.map((listing) => {
+      return {
+        ...listing,
+        revelencyScore: calculateRelevancyScore(listing),
+      };
     });
 
+    return results;
+  };
+
+  const calculateRelevancyScore = (listing: Listing): number => {
+    let score = 0;
+    let maxScore = 0;
+
+    if (targetBudget) {
+      maxScore += 30;
+      const priceDifference = Math.abs(listing.price - targetBudget);
+      const percentageDifference = (priceDifference / targetBudget) * 100;
+      const budgetScore = Math.max(0, 30 - percentageDifference * 0.3);
+      score += budgetScore;
+    }
+
+    if (minBedrooms) {
+      maxScore += 20;
+      const extraBedrooms = listing.bedrooms - minBedrooms;
+      const bedroomScore = Math.max(0, 20 - extraBedrooms * 2);
+      score += bedroomScore;
+    }
+
+    if (targetCity) {
+      maxScore += 15;
+      if (listing.city.toLowerCase() === targetCity.toLowerCase()) {
+        score += 15;
+      }
+    }
+
+    if (keyword) {
+      maxScore += 15;
+      const keywordCount = (
+        listing.description
+          .toLowerCase()
+          .match(new RegExp(keyword.toLowerCase(), "g")) || []
+      ).length;
+      if (keywordCount > 0) {
+        score += Math.min(15, keywordCount * 5);
+      }
+    }
+
+    maxScore += 15;
+    const today = new Date();
+    const listedDate = new Date(listing.listedDate);
+    const daysSinceListing = Math.floor(
+      (today.getTime() - listedDate.getTime()) / (1000 * 60 * 60 * 24)
+    );
+    const recencyScore = Math.max(0, 15 - daysSinceListing * 0.5);
+    score += recencyScore;
+
+    maxScore += 10;
+    let statusScore = 0;
+    if (listing.status.toLowerCase() === "active") {
+      statusScore = 10;
+    } else if (listing.status.toLowerCase() === "pending") {
+      statusScore = 5;
+    } else if (
+      listing.status.toLowerCase() === "sold" ||
+      listing.status.toLowerCase() === "closed"
+    ) {
+      statusScore = 0;
+    }
+    score += statusScore;
+
+    if (maxScore === 0) {
+      return 0;
+    }
+
+    const normalizedScore = (score / maxScore) * 100;
+    return Math.round(normalizedScore);
+  };
+
+  const onSubmit = () => {
+    const results = filterListings();
     setFilteredListings(
       results.sort((a, b) => {
         return (b?.revelencyScore || 0) - (a?.revelencyScore || 0);
-      }),
+      })
     );
     setCurrentPage(1);
-  };
-
-  const calculateRelevancyScore = (
-    listing: Listing,
-    budget?: number,
-    searchKeyword?: string,
-    minBeds?: number,
-  ): number => {
-    // If keyword search matches description, it's a perfect match
-    if (searchKeyword && searchKeyword.length > 0) {
-      const lowerDesc = listing.description.toLowerCase();
-      const lowerKeyword = searchKeyword.toLowerCase();
-      if (lowerDesc.includes(lowerKeyword)) {
-        return 100;
-      }
-    }
-
-    // All components normalized to 0-1 scale (1 is best)
-    let statusScore = 0;
-    let budgetScore = 0;
-    let recencyScore = 0;
-    let keywordScore = 1;
-    let bedroomScore = 0;
-
-    // Status scoring (15%): active is best
-    const statusMap: { [key: string]: number } = {
-      active: 1,
-      pending: 0.5,
-      sold: 0,
-    };
-    statusScore = statusMap[listing.status.toLowerCase()] ?? 0;
-
-    // Budget proximity scoring (35%): inverse distance from target budget
-    if (budget) {
-      const priceDiff = Math.abs(listing.price - budget);
-      budgetScore = 1 / (1 + priceDiff / 1000); //1K difference is .5, 5K is .167
-    }
-
-    // Recency scoring (35%): inverse distance in time (newer is better)
-    const daysSinceListed = Math.floor(
-      (Date.now() - new Date(listing.listedDate).getTime()) /
-        (1000 * 60 * 60 * 24),
-    );
-    recencyScore = 1 / (1 + daysSinceListed / 5); // 5 day old is .5
-
-    // Bedroom match scoring (5%): exact match to minimum is best, more is slightly less relevant
-    if (minBeds) {
-      if (listing.bedrooms === minBeds) {
-        bedroomScore = 1;
-      } else if (listing.bedrooms > minBeds) {
-        bedroomScore = Math.max(0.7, 1 - (listing.bedrooms - minBeds) * 0.1);
-      } else {
-        bedroomScore = 0;
-      }
-    } else {
-      bedroomScore = 1;
-    }
-
-    // Combine with weights (sum to 100%)
-    // Budget and recency are weighted highest as called out in the prompt
-    const finalScore =
-      budgetScore * 0.35 +
-      recencyScore * 0.35 +
-      statusScore * 0.15 +
-      keywordScore * 0.1 +
-      bedroomScore * 0.05;
-
-    return Math.round(finalScore * 100);
   };
 
   const startIndex = (currentPage - 1) * itemsPerPage;
@@ -171,95 +232,28 @@ function App(): React.ReactElement {
   const totalPages = Math.ceil(filteredListings.length / itemsPerPage);
 
   return (
-    <div className="App">
-      <header className="App-header">
+    <div className="app">
+      <header className="content">
         <h1>Listing Search Service</h1>
-
-        <button
-          style={{}}
-          onClick={() => {
-            getAllListings();
-          }}
-        >
-          Load Listings
-        </button>
-
-        <div style={{ marginTop: 20 }}>
-          Target Budget
-          <br />
-          <input
-            type="number"
-            value={targetBudget}
-            onChange={(e) => setTargetBudget(parseInt(e.target.value))}
-            placeholder="Enter a number"
-          />
-        </div>
-
-        <div style={{ marginTop: 20 }}>
-          Minimum Price
-          <br />
-          <input
-            type="number"
-            value={minPrice}
-            onChange={(e) => setMinPrice(parseInt(e.target.value))}
-            placeholder="Enter a number"
-          />
-        </div>
-
-        <div style={{ marginTop: 10 }}>
-          Maximum Price
-          <br />
-          <input
-            type="number"
-            value={maxPrice}
-            onChange={(e) => setMaxPrice(parseInt(e.target.value))}
-            placeholder="Enter a number"
-            disabled={!!targetBudget}
-          />
-          {!!targetBudget && (
-            <p>
-              Minimum and maximum prices can not be chosen when target budget is
-              set
-            </p>
-          )}
-        </div>
-
-        <div style={{ marginTop: 10 }}>
-          Minimum Bedrooms
-          <br />
-          <input
-            type="number"
-            value={minBedrooms}
-            onChange={(e) => setMinBedrooms(parseInt(e.target.value))}
-            placeholder="Enter a number"
-          />
-        </div>
-
-        <div style={{ marginTop: 10 }}>
-          City
-          <br />
-          <input
-            type="text"
-            value={targetCity}
-            onChange={(e) => setTargetCity(e.target.value)}
-            placeholder="Enter a city"
-          />
-        </div>
-
-        <div style={{ marginTop: 10 }}>
-          Search
-          <br />
-          <input
-            type="text"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-          />
+        <div className="userInputContainer">
+          {userInputs.map((userInput) => {
+            return (
+              <div className="userInput">
+                <label>{userInput.title}</label>
+                <input
+                  type={userInput.type}
+                  value={userInput.value}
+                  onChange={userInput.onChange}
+                  placeholder={userInput.placeholder}
+                />
+              </div>
+            );
+          })}
         </div>
 
         <button
-          style={{ marginTop: 20 }}
           onClick={() => {
-            filterListings();
+            onSubmit();
           }}
         >
           Submit
@@ -273,9 +267,9 @@ function App(): React.ReactElement {
 
         {filteredListings.length > 0 && (
           <div style={{ marginTop: 20, marginBottom: 20 }}>
-            <p style={{ fontWeight: 'bold' }}>
-              Showing {startIndex + 1} -{' '}
-              {Math.min(endIndex, filteredListings.length)} of{' '}
+            <p style={{ fontWeight: "bold" }}>
+              Showing {startIndex + 1} -{" "}
+              {Math.min(endIndex, filteredListings.length)} of{" "}
               {filteredListings.length} results
             </p>
             <div>
@@ -300,53 +294,8 @@ function App(): React.ReactElement {
         )}
 
         {allListings &&
-          paginatedListings.map((listing: Listing, index: number) => {
-            // make a listing component
-            return (
-              <div
-                key={listing.id + listing.source}
-                style={{
-                  backgroundColor: 'aliceblue',
-                  borderColor: 'black',
-                  borderWidth: 1,
-                  borderStyle: 'solid',
-                  marginBottom: 10,
-                  paddingLeft: 20,
-                  paddingTop: 20,
-                  paddingBottom: 20,
-                  width: '50%',
-                  marginTop: 20,
-                }}
-              >
-                <b>{startIndex + index + 1}</b>
-                <br />
-                <b>Relevance Score: {listing.revelencyScore}%</b>
-                <br /> <br />
-                <b>Address: </b>
-                {listing.address} {listing.city}, {listing.state}, {listing.zip}
-                <br />
-                <b>Price: </b> ${listing.price}
-                <br />
-                <b>Sqft: </b>
-                {listing.sqft} sqft
-                <br />
-                <b>Bathrooms: </b>
-                {listing.bathrooms} <br />
-                <b>Bedrooms: </b>
-                {listing.bedrooms}
-                <br /> <b>Listed Date: </b>
-                {listing.listedDate}
-                <br />
-                <b>Status: </b>
-                {listing.status}
-                <br />
-                <b>Lat,Long</b> {listing.latitude}, {listing.longitude}
-                <br /> <b>Description: </b>
-                {listing.description}
-                <br />
-                <b>Source:</b> {listing.source}
-              </div>
-            );
+          paginatedListings.map((listing: Listing) => {
+            return <ListingCard listing={listing} />;
           })}
 
         {filteredListings.length > 0 && totalPages > 1 && (
