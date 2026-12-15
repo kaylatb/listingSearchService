@@ -1,6 +1,5 @@
 import { FunctionComponent } from "react";
 import { Listing } from "../../App";
-// @ts-expect-error -- CSS side-effect import is resolved by the bundler
 import "./ListingCard.css";
 
 import { FaCircle } from "react-icons/fa";

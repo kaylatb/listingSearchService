@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from "react";
-// @ts-expect-error -- CSS side-effect import is handled by the bundler
 import "./App.css";
 import { ListingCard } from "./components/ListingCard/ListingCard";
 import {
