@@ -4,9 +4,13 @@ from typing import Dict, Any, List
 from datetime import datetime
 import json
 import os
+import sys
 
 app: Flask = Flask(__name__)
 CORS(app)
+
+# Get listings file path from command-line argument or use default
+listings_file = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), 'sample_listings.json')
 
 def validate_listing(listing: Dict[str, Any]) -> bool:
     """Validate that a listing has the correct types."""
@@ -57,8 +61,7 @@ def dedupe_listings(listings: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 @app.route('/api/listings', methods=['GET'])
 def get_listings() -> Dict[str, Any]:
-    listings_path = os.path.join(os.path.dirname(__file__), 'sample_listings.json')
-    with open(listings_path, 'r') as f:
+    with open(listings_file, 'r') as f:
         listings = json.load(f)
 
     # Validate all listings

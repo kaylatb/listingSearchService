@@ -23,9 +23,9 @@ export const ListingCard: FunctionComponent<{ listing: Listing }> = ({
           <i>{listing.status.toUpperCase()}</i>
         </div>
 
-        {listing.revelencyScore && (
+        {listing.relevancyScore && (
           <div title="Relevancy score indicates how well this listing matches your search criteria, if the listing is active, and how recently the listing was posted">
-            <b>{listing.revelencyScore}%</b>
+            <b>{listing.relevancyScore}%</b>
           </div>
         )}
       </div>

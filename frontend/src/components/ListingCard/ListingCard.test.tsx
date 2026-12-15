@@ -17,8 +17,10 @@ interface Listing {
   listedDate: string;
   status: string;
   description: string;
-  revelencyScore?: number;
+  relevancyScore?: number;
 }
+
+const MOCK_TODAY = new Date("2026-12-15");
 
 const createListing = (overrides?: Partial<Listing>): Listing => ({
   id: "1",
@@ -35,7 +37,7 @@ const createListing = (overrides?: Partial<Listing>): Listing => ({
   description: "Beautiful home with modern finishes",
   latitude: 37.7749,
   longitude: -122.4194,
-  listedDate: "2026-01-01",
+  listedDate: MOCK_TODAY.toISOString(),
   ...overrides,
 });
 
@@ -97,7 +99,7 @@ describe("ListingCard", () => {
   });
 
   it("displays relevancy score when present", () => {
-    render(<ListingCard listing={createListing({ revelencyScore: 85 })} />);
+    render(<ListingCard listing={createListing({ relevancyScore: 85 })} />);
     expect(screen.getByText("85%")).toBeInTheDocument();
   });
 
@@ -107,7 +109,7 @@ describe("ListingCard", () => {
   });
 
   it("displays relevancy score with tooltip", () => {
-    render(<ListingCard listing={createListing({ revelencyScore: 92 })} />);
+    render(<ListingCard listing={createListing({ relevancyScore: 92 })} />);
     const scoreDiv = screen.getByText("92%").closest("div");
     expect(scoreDiv).toHaveAttribute(
       "title",
